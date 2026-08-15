@@ -1,0 +1,65 @@
+class GameBoard {
+    private final char[][] grid = new char[2][3]; // Shared 2x3 array
+    private boolean xTurn = true; // Player X always goes first
+
+    // Synchronized method enforces mutual exclusion so players cannot write to a cell simultaneously.
+    public synchronized void makeMove(char player, int row, int col) {
+        // Turn Coordination: Player waits until it is their specific turn.
+        while ((player == 'X' && !xTurn) || (player == 'O' && xTurn)) {
+            try {
+                wait();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        if (grid[row][col] == '\0') {
+            grid[row][col] = player;
+            System.out.println("[Thread-" + Thread.currentThread().getId() + "] Player " + player + " moved to [" + row + "][" + col + "]");
+            xTurn = !xTurn; // Toggle the turn state
+
+            // Notifies the waiting thread (Player O or Player X) to wake up and take their turn, aiding deadlock prevention.
+            notify();
+        }
+    }
+}
+
+class PlayerThread extends Thread {
+    private final char playerSymbol;
+    private final GameBoard board;
+    private final int[][] plannedMoves;
+
+    public PlayerThread(char playerSymbol, GameBoard board, int[][] plannedMoves) {
+        this.playerSymbol = playerSymbol;
+        this.board = board;
+        this.plannedMoves = plannedMoves;
+    }
+
+    @Override
+    public void run() {
+        for (int[] move : plannedMoves) {
+            board.makeMove(playerSymbol, move[0], move[1]);
+            try {
+                Thread.sleep(300); // Simulate network/thinking delay
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+}
+
+public class TicTacToeGame {
+    public static void main(String[] args) {
+        GameBoard board = new GameBoard();
+
+        // Preset non-overlapping moves for demonstration
+        int[][] xMoves = {{0, 0}, {0, 2}, {1, 1}};
+        int[][] oMoves = {{0, 1}, {1, 0}, {1, 2}};
+
+        PlayerThread playerX = new PlayerThread('X', board, xMoves);
+        PlayerThread playerO = new PlayerThread('O', board, oMoves);
+
+        playerX.start();
+        playerO.start();
+    }
+}
